@@ -110,29 +110,18 @@ endpoints:
       fi
     fi
 
-# Create the plain postgres app's credential Secrets if missing, then print them.
-# Both sides share a password so the standby can replicate from the primary.
-# They stay out of Git (the apps repo is public), so ArgoCD can't create them.
+# Print the postgres credentials ESO synced from OpenBao, or why it hasn't.
 postgres-secrets:
     #!/usr/bin/env bash
     set -uo pipefail
     k() { kubectl --kubeconfig .kube/config --request-timeout=10s "$@"; }
     field() { k -n "postgres-$1" get secret "postgres-$1-credentials" -o jsonpath="{.data.$2}" 2>/dev/null | base64 -d; }
 
-    pw=$(field primary POSTGRES_PASSWORD)
-    [ -n "$pw" ] || pw=$(field standby POSTGRES_PASSWORD)
-    [ -n "$pw" ] || pw=$(openssl rand -base64 24 | tr -d '/+=')
-
     for side in primary standby; do
-      if ! k get namespace "postgres-$side" >/dev/null 2>&1; then
-        echo "Postgres $side: <namespace not created yet; ArgoCD still syncing, re-run this>"
-        continue
-      fi
       if [ -z "$(field "$side" POSTGRES_PASSWORD)" ]; then
-        k -n "postgres-$side" create secret generic "postgres-$side-credentials" \
-          --from-literal=POSTGRES_DB=app \
-          --from-literal=POSTGRES_USER=pgadmin \
-          --from-literal=POSTGRES_PASSWORD="$pw" >/dev/null
+        why=$(k -n "postgres-$side" get externalsecret postgres-credentials -o jsonpath='{.status.conditions[0].message}' 2>/dev/null)
+        echo "Postgres $side: <not synced: ${why:-no ExternalSecret yet; ArgoCD may still be syncing}>"
+        continue
       fi
       echo "Postgres $side:"
       echo "  database: $(field "$side" POSTGRES_DB)"

@@ -1,0 +1,5 @@
+apiVersion: v2
+name: openbao-secret-store
+description: ClusterSecretStore pointing External Secrets Operator at OpenBao
+type: application
+version: 0.1.0

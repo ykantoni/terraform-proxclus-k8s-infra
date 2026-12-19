@@ -124,6 +124,24 @@ module "gpu_operator" {
   ]
 }
 
+module "external_secrets" {
+  source = "./modules/addons/external-secrets"
+
+  count = var.enable_external_secrets ? 1 : 0
+
+  external_secrets_version = var.external_secrets_version
+  openbao_addr             = var.openbao_addr
+  openbao_ca_cert_path     = var.openbao_ca_cert_path
+  allowed_namespaces       = var.external_secrets_namespaces
+
+  # Same CNI reasoning as module.longhorn.
+  depends_on = [
+    module.talos_cluster,
+    module.cilium,
+    local_sensitive_file.kubeconfig,
+  ]
+}
+
 module "argocd" {
   source = "./modules/addons/argocd"
 
@@ -137,10 +155,12 @@ module "argocd" {
   # Same CNI reasoning as module.longhorn. Depending on module.cilium as a
   # whole (not just its helm_release) also means cilium_lb_ipam's address
   # pool exists before this release's wait=true starts waiting for
-  # argocd-server's LoadBalancer IP.
+  # argocd-server's LoadBalancer IP. module.external_secrets comes first so
+  # its CRDs exist before ArgoCD syncs any ExternalSecret.
   depends_on = [
     module.talos_cluster,
     module.cilium,
+    module.external_secrets,
     local_sensitive_file.kubeconfig,
   ]
 }

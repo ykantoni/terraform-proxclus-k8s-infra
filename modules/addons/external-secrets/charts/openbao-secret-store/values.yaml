@@ -1,0 +1,6 @@
+name: openbao
+server: ""
+caCert: ""
+role: external-secrets
+allowedNamespaces: []
+serviceAccountName: external-secrets

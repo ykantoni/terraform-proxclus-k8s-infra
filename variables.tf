@@ -208,3 +208,33 @@ variable "vm_infra_state_path" {
   type        = string
   default     = "/home/yurick/terraform/state/vm-infra.tfstate"
 }
+
+variable "enable_external_secrets" {
+  description = "Install External Secrets Operator and a ClusterSecretStore for OpenBao. Needs OpenBao started first, by `just apply` in vm-infra."
+  type        = bool
+  default     = false
+}
+
+variable "external_secrets_version" {
+  description = "external-secrets Helm chart version. Check https://github.com/external-secrets/external-secrets/releases for the latest before relying on this default."
+  type        = string
+  default     = "2.14.0"
+}
+
+variable "openbao_addr" {
+  description = "URL of the OpenBao server outside the cluster"
+  type        = string
+  default     = "https://192.168.1.15:8200"
+}
+
+variable "openbao_ca_cert_path" {
+  description = "Local path to the certificate OpenBao's listener is verified against, written by `just bao-up` in vm-infra"
+  type        = string
+  default     = "/var/lib/openbao/tls/tls.crt"
+}
+
+variable "external_secrets_namespaces" {
+  description = "Namespaces allowed to read from OpenBao through the ClusterSecretStore"
+  type        = list(string)
+  default     = ["postgres-primary", "postgres-standby"]
+}

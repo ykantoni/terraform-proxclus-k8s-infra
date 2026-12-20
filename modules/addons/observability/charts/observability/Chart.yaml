@@ -1,0 +1,5 @@
+apiVersion: v2
+name: observability
+description: Longhorn scrape config and GPU/Longhorn alert rules for kube-prometheus-stack
+type: application
+version: 0.1.0

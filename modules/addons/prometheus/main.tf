@@ -89,6 +89,25 @@ locals {
         storageClassName = var.storage_class
         size             = var.grafana_storage_size
       }
+
+      # Grafana's PVC is ReadWriteOnce, so a rolling update deadlocks when the
+      # new pod lands on another node: it can't attach the volume the old pod
+      # still holds, and the old pod isn't stopped until the new one is ready.
+      # Recreate stops the old pod first (a short Grafana outage per upgrade).
+      deploymentStrategy = {
+        type = "Recreate"
+      }
+
+      # Grafana 13's distroless image ships its datasource plugins (Prometheus
+      # included) in a read-only folder. With auto-update on, Grafana stops
+      # each bundled plugin shortly after startup to replace it, fails to
+      # delete the read-only copy, and leaves it unloaded: every Prometheus
+      # dashboard then shows "No data" with "Plugin not registered".
+      "grafana.ini" = {
+        plugins = {
+          preinstall_auto_update = false
+        }
+      }
     }
   }
 }

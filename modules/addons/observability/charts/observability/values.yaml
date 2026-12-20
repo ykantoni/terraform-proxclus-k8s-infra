@@ -1,0 +1,5 @@
+gpu:
+  enabled: false
+longhorn:
+  enabled: false
+  namespace: longhorn-system

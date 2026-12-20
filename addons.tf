@@ -124,6 +124,23 @@ module "gpu_operator" {
   ]
 }
 
+module "observability" {
+  source = "./modules/addons/observability"
+
+  count = var.enable_prometheus ? 1 : 0
+
+  enable_gpu      = length(local.gpu_node_ips) > 0 && var.enable_dcgm_exporter
+  enable_longhorn = var.enable_longhorn
+
+  # Its ServiceMonitor and PrometheusRule need kube-prometheus-stack's CRDs,
+  # and the dashboards describe what these modules install.
+  depends_on = [
+    module.prometheus,
+    module.longhorn,
+    module.gpu_operator,
+  ]
+}
+
 module "external_secrets" {
   source = "./modules/addons/external-secrets"
 
@@ -155,12 +172,14 @@ module "argocd" {
   # Same CNI reasoning as module.longhorn. Depending on module.cilium as a
   # whole (not just its helm_release) also means cilium_lb_ipam's address
   # pool exists before this release's wait=true starts waiting for
-  # argocd-server's LoadBalancer IP. module.external_secrets comes first so
-  # its CRDs exist before ArgoCD syncs any ExternalSecret.
+  # argocd-server's LoadBalancer IP. module.external_secrets and
+  # module.prometheus come first so their CRDs exist before ArgoCD syncs any
+  # ExternalSecret, PodMonitor or PrometheusRule from the apps repo.
   depends_on = [
     module.talos_cluster,
     module.cilium,
     module.external_secrets,
+    module.prometheus,
     local_sensitive_file.kubeconfig,
   ]
 }

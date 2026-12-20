@@ -101,6 +101,18 @@ resource "kubernetes_labels" "gpu_node" {
   }
 
   force = true
+
+  # The module's depends_on (module.prometheus, module.cilium, ...) defers
+  # data.kubernetes_nodes.all to apply time whenever any of those has a
+  # pending change, which turns the node name unknown at plan time. Since
+  # name forces replacement, an unrelated Prometheus or Cilium change would
+  # then delete these labels first, and the GPU Operator immediately tears
+  # down its device plugin and DCGM exporter on that node until they're
+  # re-added. A rebuilt cluster gets a fresh state, so the name never needs
+  # to change in place.
+  lifecycle {
+    ignore_changes = [metadata[0].name]
+  }
 }
 
 resource "helm_release" "gpu_operator" {

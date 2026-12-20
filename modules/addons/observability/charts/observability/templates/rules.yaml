@@ -1,0 +1,72 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: homelab-platform
+  namespace: {{ .Release.Namespace }}
+spec:
+  groups:
+    {{- if .Values.gpu.enabled }}
+    - name: gpu
+      rules:
+        - alert: GPUExporterDown
+          expr: absent(up{job="nvidia-dcgm-exporter"} == 1)
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: dcgm-exporter isn't being scraped, so there are no GPU metrics.
+        - alert: GPUHot
+          expr: max by (hostname, gpu) (DCGM_FI_DEV_GPU_TEMP) > 85
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "GPU {{`{{ $labels.gpu }}`}} on {{`{{ $labels.hostname }}`}} is at {{`{{ $value }}`}}°C."
+        - alert: GPUPCIeReplays
+          expr: increase(DCGM_FI_DEV_PCIE_REPLAY_COUNTER[15m]) > 10
+          labels:
+            severity: warning
+          annotations:
+            summary: "GPU {{`{{ $labels.gpu }}`}} on {{`{{ $labels.hostname }}`}} is retrying PCIe transfers; check the slot, riser or passthrough."
+    {{- end }}
+    {{- if .Values.longhorn.enabled }}
+    # Volumes filling up are covered by kube-prometheus-stack's own
+    # KubePersistentVolumeFillingUp, from the kubelet's volume stats.
+    - name: longhorn
+      rules:
+        - alert: LonghornVolumeDegraded
+          expr: max by (volume, pvc, pvc_namespace) (longhorn_volume_robustness) == 2
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{`{{ $labels.pvc_namespace }}/{{ $labels.pvc }}`}} has fewer healthy replicas than configured."
+        - alert: LonghornVolumeFaulted
+          expr: max by (volume, pvc, pvc_namespace) (longhorn_volume_robustness) == 3
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "{{`{{ $labels.pvc_namespace }}/{{ $labels.pvc }}`}} has no healthy replica; its data is unavailable."
+        - alert: LonghornNodeNotReady
+          expr: longhorn_node_status{condition="ready"} == 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Longhorn node {{`{{ $labels.node }}`}} isn't ready."
+        - alert: LonghornDiskNotReady
+          expr: longhorn_disk_status{condition="ready"} == 0
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Disk {{`{{ $labels.disk }}`}} on {{`{{ $labels.node }}`}} isn't ready."
+        - alert: LonghornNodeStorageAlmostFull
+          expr: longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes > 0.85
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Longhorn storage on {{`{{ $labels.node }}`}} is {{`{{ $value | humanizePercentage }}`}} full."
+    {{- end }}

@@ -1,0 +1,20 @@
+{{- if .Values.longhorn.enabled }}
+# Every longhorn-manager pod reports only its own node's disks and replicas,
+# so this scrapes each endpoint behind longhorn-backend, not the Service.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: longhorn
+  namespace: {{ .Values.longhorn.namespace }}
+spec:
+  selector:
+    matchLabels:
+      app: longhorn-manager
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.longhorn.namespace }}
+  endpoints:
+    - port: manager
+      path: /metrics
+      interval: 30s
+{{- end }}
